@@ -1,0 +1,112 @@
+/* DSSE Design System — Dark Map Aesthetic */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg-deep:       #080b10;
+  --bg-panel:      #0d1117;
+  --bg-card:       #131920;
+  --bg-elevated:   #1a2232;
+  --border:        rgba(255,255,255,0.07);
+  --border-bright: rgba(255,255,255,0.14);
+
+  --ev-primary:    #00d4ff;
+  --ev-dim:        rgba(0,212,255,0.15);
+  --ev-glow:       0 0 20px rgba(0,212,255,0.3);
+
+  --petrol-primary: #ff7b2b;
+  --petrol-dim:    rgba(255,123,43,0.15);
+  --petrol-glow:   0 0 20px rgba(255,123,43,0.3);
+
+  --viable-green:  #22d3a5;
+  --poor-red:      #ef4444;
+  --warn-yellow:   #f59e0b;
+
+  --text-primary:  #f0f4f8;
+  --text-secondary:#8b98a9;
+  --text-muted:    #4a5568;
+
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --radius-sm:  6px;
+  --radius-md:  10px;
+  --radius-lg:  16px;
+  --radius-xl:  24px;
+
+  --panel-blur: blur(16px);
+  --transition: 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html, body, #root {
+  height: 100%;
+  font-family: var(--font-sans);
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Leaflet overrides ───────────────────────────────── */
+.leaflet-container { font-family: var(--font-sans); background: #080b10; }
+.leaflet-control-zoom { border: none !important; }
+.leaflet-control-zoom a {
+  background: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border) !important;
+  transition: background var(--transition);
+}
+.leaflet-control-zoom a:hover { background: var(--bg-elevated) !important; }
+.leaflet-control-attribution {
+  background: rgba(8,11,16,0.7) !important;
+  color: var(--text-muted) !important;
+  font-size: 10px;
+  backdrop-filter: var(--panel-blur);
+}
+.leaflet-control-attribution a { color: var(--text-secondary) !important; }
+.leaflet-popup-content-wrapper {
+  background: var(--bg-card);
+  border: 1px solid var(--border-bright);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+  color: var(--text-primary);
+}
+.leaflet-popup-tip { background: var(--bg-card); }
+
+/* ── Custom marker SVG ───────────────────────────────── */
+.dsse-marker { filter: drop-shadow(0 2px 8px rgba(0,0,0,0.6)); cursor: pointer; }
+.dsse-marker-a { color: var(--ev-primary); }
+.dsse-marker-b { color: var(--petrol-primary); }
+
+/* ── Scrollbar ───────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 2px; }
+
+/* ── Utility classes ─────────────────────────────────── */
+.glass {
+  background: rgba(13,17,23,0.82);
+  backdrop-filter: var(--panel-blur);
+  -webkit-backdrop-filter: var(--panel-blur);
+  border: 1px solid var(--border);
+}
+.glass-bright {
+  background: rgba(26,34,50,0.9);
+  backdrop-filter: var(--panel-blur);
+  -webkit-backdrop-filter: var(--panel-blur);
+  border: 1px solid var(--border-bright);
+}
+.mono { font-family: var(--font-mono); }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Pulse animation for active quadrant ─────────────── */
+@keyframes pulse-ev {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(0,212,255,0.4); }
+  50%       { box-shadow: 0 0 0 8px rgba(0,212,255,0); }
+}
+@keyframes pulse-petrol {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255,123,43,0.4); }
+  50%       { box-shadow: 0 0 0 8px rgba(255,123,43,0); }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+.fade-in { animation: fadeIn 0.3s ease forwards; }
