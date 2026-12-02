@@ -110,3 +110,26 @@ html, body, #root {
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
 .fade-in { animation: fadeIn 0.3s ease forwards; }
+
+
+/* ── Leaflet tooltip dark theme ───────────────────────────────────────────── */
+.dsse-tooltip {
+  background: rgba(10,13,20,0.95) !important;
+  border: 1px solid rgba(255,255,255,0.12) !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.6) !important;
+  color: #f0f4f8 !important;
+}
+.dsse-tooltip.leaflet-tooltip-top::before { border-top-color: rgba(255,255,255,0.12) !important; }
+.dsse-tooltip.leaflet-tooltip-bottom::before { border-bottom-color: rgba(255,255,255,0.12) !important; }
+.dsse-tooltip.leaflet-tooltip-left::before { border-left-color: rgba(255,255,255,0.12) !important; }
+.dsse-tooltip.leaflet-tooltip-right::before { border-right-color: rgba(255,255,255,0.12) !important; }
+
+/* ── Leaflet attribution dark ─────────────────────────────────────────────── */
+.leaflet-control-attribution {
+  background: rgba(10,13,20,0.75) !important;
+  color: rgba(255,255,255,0.4) !important;
+  font-size: 9px !important;
+}
+.leaflet-control-attribution a { color: rgba(0,212,255,0.6) !important; }

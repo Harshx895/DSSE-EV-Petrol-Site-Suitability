@@ -190,7 +190,20 @@ def get_divergence(city: str):
             status_code=503,
             detail=f"SFDS not yet computed for {city}. Run training first."
         )
-    return _sfds_cache[city]
+    raw = _sfds_cache[city]
+    sfds_val = raw.get("sfds", 0.0)
+    if sfds_val < 0.20:
+        archetype = "Co-Location Archetype"
+    elif sfds_val < 0.45:
+        archetype = "Partial Decoupling"
+    else:
+        archetype = "Decoupled Archetype"
+    return {
+        **raw,
+        "archetype": archetype,
+        "sensitivity_low":  raw.get("ci_low"),
+        "sensitivity_high": raw.get("ci_high"),
+    }
 
 
 @app.get("/api/compare")

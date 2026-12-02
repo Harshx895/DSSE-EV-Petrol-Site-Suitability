@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react'
+import React, { useState } from 'react'
 import type { CompareResult } from '../types/api'
 import ScoreRing from './ScoreRing'
 import QuadrantBadge from './QuadrantBadge'
@@ -19,7 +19,7 @@ export default function ComparePanel({ result, loading, markerASet, markerBSet, 
     position: 'absolute', top: 0, right: 0, bottom: 0,
     width: '480px', zIndex: 1000,
     display: 'flex', flexDirection: 'column',
-    background: 'rgba(10,13,20,0.95)',
+    background: 'rgba(10,13,20,0.96)',
     backdropFilter: 'blur(20px)',
     borderLeft: '1px solid rgba(255,255,255,0.08)',
     animation: 'slideIn 0.25s cubic-bezier(0.4,0,0.2,1)',
@@ -27,12 +27,16 @@ export default function ComparePanel({ result, loading, markerASet, markerBSet, 
 
   return (
     <>
-      <style>{`@keyframes slideIn { from { transform: translateX(100%); opacity:0 } to { transform: translateX(0); opacity:1 } }`}</style>
+      <style>{`
+        @keyframes slideIn { from { transform: translateX(100%); opacity:0 } to { transform: translateX(0); opacity:1 } }
+        @keyframes spin { to { transform: rotate(360deg) } }
+      `}</style>
       <div style={panelStyle}>
+
         {/* Header */}
         <div style={{
           padding: '16px 20px 14px', borderBottom: '1px solid rgba(255,255,255,0.07)',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0,
         }}>
           <div>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
@@ -47,12 +51,13 @@ export default function ComparePanel({ result, loading, markerASet, markerBSet, 
           <button onClick={onClose} style={{
             background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)',
             color: 'var(--text-secondary)', borderRadius: '6px', width: '28px', height: '28px',
-            cursor: 'pointer', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>âœ•</button>
+            cursor: 'pointer', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            flexShrink: 0,
+          }}>&#x2715;</button>
         </div>
 
         {/* Pin indicators */}
-        <div style={{ display: 'flex', gap: '8px', padding: '12px 20px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+        <div style={{ display: 'flex', gap: '8px', padding: '12px 20px', borderBottom: '1px solid rgba(255,255,255,0.05)', flexShrink: 0 }}>
           {(['A', 'B'] as const).map((loc, i) => {
             const isSet = i === 0 ? markerASet : markerBSet
             const color = i === 0 ? '#00d4ff' : '#ff7b2b'
@@ -68,6 +73,7 @@ export default function ComparePanel({ result, loading, markerASet, markerBSet, 
                   background: isSet ? color : 'rgba(255,255,255,0.1)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: '11px', fontWeight: 700, color: isSet ? '#000' : 'var(--text-muted)',
+                  flexShrink: 0,
                 }}>{loc}</div>
                 <span style={{ fontSize: '11px', color: isSet ? color : 'var(--text-muted)' }}>
                   {isSet ? 'Pinned' : 'Not set'}
@@ -84,13 +90,23 @@ export default function ComparePanel({ result, loading, markerASet, markerBSet, 
               border: '3px solid rgba(0,212,255,0.2)', borderTopColor: '#00d4ff',
               animation: 'spin 0.8s linear infinite',
             }} />
-            <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Comparing sitesâ€¦</span>
+            <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Comparing sites&#x2026;</span>
+          </div>
+        )}
+
+        {!loading && !result && markerASet && !markerBSet && (
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '24px' }}>
+            <div style={{ fontSize: '32px' }}>&#x1F4CD;</div>
+            <div style={{ fontSize: '13px', color: 'var(--text-secondary)', textAlign: 'center' }}>
+              Now click anywhere on the map to place <strong style={{ color: '#ff7b2b' }}>Location B</strong>
+            </div>
           </div>
         )}
 
         {!loading && result && (
           <div style={{ flex: 1, overflow: 'auto', padding: '20px' }}>
-            {/* Infrastructure toggle */}
+
+            {/* Type toggle */}
             <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
               {(['ev', 'petrol'] as const).map(t => (
                 <button key={t} onClick={() => setShapType(t)} style={{
@@ -100,12 +116,12 @@ export default function ComparePanel({ result, loading, markerASet, markerBSet, 
                   color: shapType === t ? (t === 'ev' ? '#00d4ff' : '#ff7b2b') : 'var(--text-muted)',
                   fontSize: '12px', fontWeight: 600,
                 }}>
-                  {t === 'ev' ? 'âš¡ EV Charging' : 'â›½ Petrol Pump'}
+                  {t === 'ev' ? 'EV Charging' : 'Petrol Pump'}
                 </button>
               ))}
             </div>
 
-            {/* Score comparison */}
+            {/* Score comparison grid */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 24px 1fr', gap: '8px', alignItems: 'center', marginBottom: '20px' }}>
               {/* Location A */}
               <div style={{
@@ -120,11 +136,8 @@ export default function ComparePanel({ result, loading, markerASet, markerBSet, 
                 <div style={{ marginTop: '10px' }}>
                   <QuadrantBadge quadrant={result.location_a.quadrant} />
                 </div>
-                {result.winner_ev === 'A' && shapType === 'ev' && (
-                  <div style={{ marginTop: '8px', fontSize: '11px', fontWeight: 700, color: '#22d3a5' }}>ðŸ† Winner</div>
-                )}
-                {result.winner_petrol === 'A' && shapType === 'petrol' && (
-                  <div style={{ marginTop: '8px', fontSize: '11px', fontWeight: 700, color: '#22d3a5' }}>ðŸ† Winner</div>
+                {((shapType === 'ev' && result.winner_ev === 'A') || (shapType === 'petrol' && result.winner_petrol === 'A')) && (
+                  <div style={{ marginTop: '8px', fontSize: '11px', fontWeight: 700, color: '#22d3a5' }}>&#x1F3C6; Winner</div>
                 )}
               </div>
 
@@ -143,19 +156,16 @@ export default function ComparePanel({ result, loading, markerASet, markerBSet, 
                 <div style={{ marginTop: '10px' }}>
                   <QuadrantBadge quadrant={result.location_b.quadrant} />
                 </div>
-                {result.winner_ev === 'B' && shapType === 'ev' && (
-                  <div style={{ marginTop: '8px', fontSize: '11px', fontWeight: 700, color: '#22d3a5' }}>ðŸ† Winner</div>
-                )}
-                {result.winner_petrol === 'B' && shapType === 'petrol' && (
-                  <div style={{ marginTop: '8px', fontSize: '11px', fontWeight: 700, color: '#22d3a5' }}>ðŸ† Winner</div>
+                {((shapType === 'ev' && result.winner_ev === 'B') || (shapType === 'petrol' && result.winner_petrol === 'B')) && (
+                  <div style={{ marginTop: '8px', fontSize: '11px', fontWeight: 700, color: '#22d3a5' }}>&#x1F3C6; Winner</div>
                 )}
               </div>
             </div>
 
-            {/* SHAP diff */}
+            {/* SHAP explanations */}
             <div style={{ marginBottom: '12px' }}>
               <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Why? â€” Location A
+                Why? &#x2014; Location A
               </div>
               <ShapChart
                 values={shapType === 'ev' ? result.location_a.shap.ev : result.location_a.shap.petrol}
@@ -165,11 +175,11 @@ export default function ComparePanel({ result, loading, markerASet, markerBSet, 
             </div>
             <div>
               <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Why? â€” Location B
+                Why? &#x2014; Location B
               </div>
               <ShapChart
                 values={shapType === 'ev' ? result.location_b.shap.ev : result.location_b.shap.petrol}
-                accentColor={shapType === 'ev' ? '#ff7b2b' : '#ff7b2b'}
+                accentColor={shapType === 'ev' ? '#00d4ff' : '#ff7b2b'}
                 maxDisplay={6}
               />
             </div>
@@ -179,4 +189,3 @@ export default function ComparePanel({ result, loading, markerASet, markerBSet, 
     </>
   )
 }
-

@@ -1,10 +1,10 @@
-﻿import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import type { MarkerState, AppMode, Quadrant } from '../types/api'
 
-// CartoDB Dark Matter â€” crisp dark map, no token needed
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+// Stadia Alidade Smooth Dark — free, no watermark, no API key for small/dev usage
+const TILE_URL = 'https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png'
+const TILE_ATTR = '&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 
 const QUADRANT_COLORS: Record<Quadrant, string> = {
   BEST_EV:     '#00d4ff',
@@ -46,7 +46,7 @@ export default function DSSEMap({ mode, city, markerA, markerB, onMapClick, heat
   const markerARef = useRef<L.Marker | null>(null)
   const markerBRef = useRef<L.Marker | null>(null)
 
-  // Init map
+  // Init map once
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
     const map = L.map(containerRef.current, {
@@ -60,7 +60,17 @@ export default function DSSEMap({ mode, city, markerA, markerB, onMapClick, heat
     map.on('click', (e: L.LeafletMouseEvent) => onMapClick(e.latlng.lat, e.latlng.lng))
     mapRef.current = map
     return () => { map.remove(); mapRef.current = null }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Update click handler when callback changes
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const handler = (e: L.LeafletMouseEvent) => onMapClick(e.latlng.lat, e.latlng.lng)
+    map.off('click')
+    map.on('click', handler)
+  }, [onMapClick])
 
   // Fly to city on change
   useEffect(() => {
@@ -91,20 +101,20 @@ export default function DSSEMap({ mode, city, markerA, markerB, onMapClick, heat
           opacity: 0.5,
         }
       },
-      onEachFeature: (feature, layer) => {
+      onEachFeature: (feature, lyr) => {
         const p = feature.properties
         const q: Quadrant = p?.quadrant || 'POOR_BOTH'
         const labels: Record<Quadrant, string> = {
-          BEST_EV: 'âš¡ Best for EV',
-          BEST_PETROL: 'â›½ Best for Petrol',
-          BOTH_VIABLE: 'âœ… Viable for Both',
-          POOR_BOTH: 'âœ— Poor for Both',
+          BEST_EV: 'Best for EV',
+          BEST_PETROL: 'Best for Petrol',
+          BOTH_VIABLE: 'Viable for Both',
+          POOR_BOTH: 'Poor for Both',
         }
-        layer.bindTooltip(
-          `<div style="font-family:Inter,sans-serif;font-size:12px;color:#f0f4f8">
+        lyr.bindTooltip(
+          `<div style="font-family:Inter,sans-serif;font-size:12px;color:#f0f4f8;padding:4px 2px">
             <strong>${labels[q]}</strong><br/>
-            Petrol: <span style="color:#ff7b2b">${p?.score_petrol?.toFixed(1) ?? 'â€”'}</span> &nbsp;
-            EV: <span style="color:#00d4ff">${p?.score_ev?.toFixed(1) ?? 'â€”'}</span>
+            Petrol: <span style="color:#ff7b2b">${typeof p?.score_petrol === 'number' ? p.score_petrol.toFixed(1) : '--'}</span>
+            &nbsp; EV: <span style="color:#00d4ff">${typeof p?.score_ev === 'number' ? p.score_ev.toFixed(1) : '--'}</span>
           </div>`,
           { className: 'dsse-tooltip', sticky: true, opacity: 1 }
         )
@@ -121,7 +131,7 @@ export default function DSSEMap({ mode, city, markerA, markerB, onMapClick, heat
     if (markerARef.current) { map.removeLayer(markerARef.current); markerARef.current = null }
     if (!markerA) return
     markerARef.current = L.marker([markerA.lat, markerA.lon], {
-      icon: makeMarkerIcon('#00d4ff', mode === 'compare' ? 'A' : 'â—')
+      icon: makeMarkerIcon('#00d4ff', mode === 'compare' ? 'A' : '')
     }).addTo(map)
   }, [markerA, mode])
 
@@ -138,4 +148,3 @@ export default function DSSEMap({ mode, city, markerA, markerB, onMapClick, heat
 
   return <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
 }
-

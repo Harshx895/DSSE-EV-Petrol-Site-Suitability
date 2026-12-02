@@ -17,13 +17,13 @@
 
 ## Start
 
-```bash
-# Terminal 1 — Backend (from project root)
+```powershell
+# Terminal 1 — Backend (from project root c:\Users\Harsh Gupta\5_EDI)
 python -m uvicorn src.api.main:app --port 8000 --reload
 
-# Terminal 2 — Frontend
-cd frontend
-npm run dev        # → http://localhost:5173
+# Terminal 2 — Frontend (new terminal, PowerShell)
+cd "c:\Users\Harsh Gupta\5_EDI\frontend"; npm run dev
+# → open http://localhost:5173
 ```
 
 The Vite dev server proxies `/api/*` → `http://localhost:8000`.
