@@ -1,111 +1,134 @@
-﻿import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useState } from 'react'
+import { animate, motion } from 'framer-motion'
+
+const VIABILITY_THRESHOLD = 45
 
 interface Props {
-  value: number          // 0â€“100
+  value: number
   color: string
   size?: number
   strokeWidth?: number
   label?: string
-  sublabel?: string
-  glow?: boolean
+  threshold?: number
 }
 
-export default function ScoreRing({ value, color, size = 120, strokeWidth = 8, label, sublabel, glow }: Props) {
-  const radius = (size - strokeWidth) / 2
+export default function ScoreRing({
+  value,
+  color,
+  size = 104,
+  strokeWidth = 8,
+  label = '/ 100',
+  threshold = VIABILITY_THRESHOLD,
+}: Props) {
+  const clamped = Math.max(0, Math.min(value, 100))
+  const pad = 5
+  const radius = (size - strokeWidth) / 2 - pad
+  const cx = size / 2
+  const cy = size / 2
   const circumference = 2 * Math.PI * radius
-  const offset = circumference - (Math.min(value, 100) / 100) * circumference
+  const targetOffset = circumference - (clamped / 100) * circumference
 
-  const countRef = useRef<SVGTextElement>(null)
-  const prevVal = useRef(0)
+  const [displayVal, setDisplayVal] = useState(clamped)
 
   useEffect(() => {
-    const start = prevVal.current
-    const end = value
-    const duration = 800
-    const startTime = performance.now()
+    const controls = animate(0, clamped, {
+      duration: 0.75,
+      ease: [0.22, 1, 0.36, 1],
+      onUpdate: latest => setDisplayVal(latest),
+    })
+    return () => controls.stop()
+  }, [clamped])
 
-    function update(now: number) {
-      const elapsed = now - startTime
-      const progress = Math.min(elapsed / duration, 1)
-      const ease = 1 - Math.pow(1 - progress, 3) // ease-out cubic
-      const current = Math.round(start + (end - start) * ease)
-      if (countRef.current) countRef.current.textContent = String(current)
-      if (progress < 1) requestAnimationFrame(update)
-      else prevVal.current = end
-    }
-    requestAnimationFrame(update)
-  }, [value])
-
-  const glowId = `glow-${color.replace('#', '')}`
+  // Viability threshold tick mark at 45 (clockwise from 12 o'clock)
+  const theta = (threshold / 100) * 2 * Math.PI
+  const innerR = radius - strokeWidth * 0.65
+  const outerR = radius + strokeWidth * 0.65
+  const tx1 = cx + innerR * Math.sin(theta)
+  const ty1 = cy - innerR * Math.cos(theta)
+  const tx2 = cx + outerR * Math.sin(theta)
+  const ty2 = cy - outerR * Math.cos(theta)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
-      <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
-        <defs>
-          {glow && (
-            <filter id={glowId}>
-              <feGaussianBlur stdDeviation="3" result="coloredBlur" />
-              <feMerge>
-                <feMergeNode in="coloredBlur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          )}
-        </defs>
+    <div style={{ position: 'relative', width: size, height: size, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+      <svg width={size} height={size} aria-label={`Score ${clamped.toFixed(1)} out of 100`}>
+        <title>{`Score ${clamped.toFixed(1)}/100 · Viability threshold: ${threshold}`}</title>
+
         {/* Track */}
         <circle
-          cx={size / 2} cy={size / 2} r={radius}
+          cx={cx}
+          cy={cy}
+          r={radius}
           fill="none"
-          stroke="rgba(255,255,255,0.06)"
+          stroke="#E2E8F0"
           strokeWidth={strokeWidth}
         />
-        {/* Fill */}
-        <circle
-          cx={size / 2} cy={size / 2} r={radius}
+
+        {/* Animated Radial Arc Gauge (starts at 12 o'clock via transform) */}
+        <motion.circle
+          cx={cx}
+          cy={cy}
+          r={radius}
           fill="none"
           stroke={color}
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          style={{ transition: 'stroke-dashoffset 0.9s cubic-bezier(0.4,0,0.2,1)' }}
-          filter={glow ? `url(#${glowId})` : undefined}
+          initial={{ strokeDashoffset: circumference }}
+          animate={{ strokeDashoffset: targetOffset }}
+          transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+          transform={`rotate(-90 ${cx} ${cy})`}
         />
-        {/* Center text */}
-        <g style={{ transform: `rotate(90deg)`, transformOrigin: '50% 50%' }}>
-          <text
-            ref={countRef}
-            x="50%" y="46%"
-            textAnchor="middle"
-            dominantBaseline="middle"
-            fill={color}
-            fontSize={size * 0.26}
-            fontWeight="700"
-            fontFamily="JetBrains Mono, monospace"
-          >
-            0
-          </text>
-          {label && (
-            <text
-              x="50%" y="68%"
-              textAnchor="middle"
-              dominantBaseline="middle"
-              fill="rgba(255,255,255,0.5)"
-              fontSize={size * 0.11}
-              fontFamily="Inter, sans-serif"
-              fontWeight="500"
-            >
-              {label}
-            </text>
-          )}
-        </g>
+
+        {/* Viability Threshold Tick Mark at 45 */}
+        <line
+          x1={tx1}
+          y1={ty1}
+          x2={tx2}
+          y2={ty2}
+          stroke="#0F172A"
+          strokeWidth={2}
+          strokeLinecap="round"
+          opacity={0.55}
+        />
       </svg>
-      {sublabel && (
-        <span style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600 }}>
-          {sublabel}
+
+      {/* Center Readout */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          pointerEvents: 'none',
+        }}
+      >
+        <span
+          className="mono"
+          style={{
+            fontSize: `${Math.round(size * 0.23)}px`,
+            fontWeight: 700,
+            color: '#0F172A',
+            lineHeight: 1,
+            letterSpacing: '-0.02em',
+          }}
+        >
+          {displayVal.toFixed(1)}
         </span>
-      )}
+        {label && (
+          <span
+            style={{
+              fontSize: '10px',
+              fontWeight: 500,
+              color: 'var(--text-muted)',
+              marginTop: '3px',
+            }}
+          >
+            {label}
+          </span>
+        )}
+      </div>
     </div>
   )
 }
-

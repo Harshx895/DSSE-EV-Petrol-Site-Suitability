@@ -14,35 +14,54 @@ Zero live API calls — uses local KDTrees only.
 from __future__ import annotations
 
 MAX_ROAD_DIST_M   = 150.0
+MAX_WATER_EXCL_M  = 100.0
 MAX_POWER_WARN_M  = 2500.0
 
 
-def passes_hard_constraints(features: dict, infra_type: str = "both") -> tuple[bool, list[str]]:
+def passes_hard_constraints(
+    features: dict,
+    infra_type: str = "both",
+    water_dist_m: float | None = None,
+) -> tuple[bool, list[str]]:
     """
-    Returns (passes: bool, warnings: list[str]).
-    
-    A site fails only on the setback rule or water exclusion.
-    Power grid distance is a warning, not a hard failure.
-    """
-    warnings = []
+    Evaluate all spatial constraints and advisory warnings without short-circuiting.
 
-    # 1. Road setback — hard fail
+    Hard disqualifiers (sets passes=False):
+      - Nearest motorized road > 150m
+      - Nearest water body <= 100m (when water_dist_m is provided)
+
+    Advisory warnings (keeps passes=True):
+      - Power grid distance > 2500m (EV / both)
+    """
+    passes = True
+    warnings: list[str] = []
+
+    # 1. Road setback — hard disqualifier
     road_dist = min(
-        features.get("dist_primary_highway_m", 9999),
-        features.get("dist_secondary_road_m",  9999),
+        features.get("dist_primary_highway_m", 9999.0),
+        features.get("dist_secondary_road_m",  9999.0),
     )
     if road_dist > MAX_ROAD_DIST_M:
-        return False, [
-            f"Fails setback rule: {road_dist:.0f}m from nearest road (max {MAX_ROAD_DIST_M}m)"
-        ]
+        passes = False
+        warnings.append(
+            f"Fails setback rule: {road_dist:.0f}m from nearest road (max {MAX_ROAD_DIST_M:.0f}m)"
+        )
 
-    # 2. Power grid warning (EV only)
+    # 2. Water body exclusion — hard disqualifier
+    if water_dist_m is not None and water_dist_m <= MAX_WATER_EXCL_M:
+        passes = False
+        warnings.append(
+            f"Location is within ~{water_dist_m:.0f}m of a water body — "
+            f"unsuitable for surface infrastructure (min {MAX_WATER_EXCL_M:.0f}m setback)"
+        )
+
+    # 3. Power grid warning (EV only — advisory, non-blocking)
     if infra_type in ("ev", "both"):
-        pg_dist = features.get("power_grid_dist_m", 0)
+        pg_dist = features.get("power_grid_dist_m", 0.0)
         if pg_dist > MAX_POWER_WARN_M:
             warnings.append(
                 f"High Grid Interconnection Cost: power grid {pg_dist:.0f}m away "
                 f"(>{MAX_POWER_WARN_M:.0f}m threshold)"
             )
 
-    return True, warnings
+    return passes, warnings

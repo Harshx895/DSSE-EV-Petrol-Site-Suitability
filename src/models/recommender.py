@@ -20,22 +20,31 @@ Quadrant thresholds (both normalized 0-100):
 
 from __future__ import annotations
 
+import numpy as np
+
 THRESHOLD = 45.0
+ACTI_SCALE = 1.5
+
+
+def normalize_throughput(raw_acti: float, scale: float = ACTI_SCALE) -> float:
+    """
+    Smoothly map a raw ACTI regressor output in [0, +inf) onto [0.0, 1.0).
+    Uses strictly increasing exponential saturation 1 - exp(-raw / scale),
+    eliminating piecewise discontinuities and scale mismatch with PU probabilities.
+    """
+    if raw_acti <= 0.0:
+        return 0.0
+    return float(1.0 - np.exp(-float(raw_acti) / scale))
 
 
 def score_to_100(raw: float) -> float:
     """
-    Clip and scale a raw model output to [0, 100].
-    PU calibrated probabilities are already [0,1]; regressor ACTI needs scaling.
-    Handles both cases gracefully.
+    Smoothly and strictly monotonically map any positive scalar onto [0.0, 100.0)
+    with zero piecewise discontinuities at 1.0.
     """
-    if raw <= 0:
+    if raw <= 0.0:
         return 0.0
-    if raw > 1.0:
-        # ACTI regressor outputs — scale via sigmoid-like compression
-        import numpy as np
-        return float(min(100.0, 100.0 * (1 - np.exp(-raw))))
-    return float(raw * 100.0)
+    return float(100.0 * (1.0 - np.exp(-float(raw))))
 
 
 def decide_quadrant(score_petrol: float, score_ev: float) -> str:

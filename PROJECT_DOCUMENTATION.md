@@ -536,7 +536,7 @@ Predictor.score(lat, lon)  →  result in < 1 second
 - Python 3.10+
 - All dependencies installed: `pip install -r requirements.txt`
 - Models already trained (models/pune/ directory exists)
-- Run from project root: `cd C:\Users\Harsh Gupta\5_EDI`
+- Run from project root: `cd <repo-root>`
 
 ### All Demo Commands
 

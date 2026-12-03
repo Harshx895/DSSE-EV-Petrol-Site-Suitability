@@ -27,10 +27,17 @@ import pandas as pd
 
 from src.models.feature_extractor import FEATURE_NAMES
 
-# ── AHP baseline (expert-assigned weights, sum = 1.0) ─────────────────────────
+def _normalize_ahp(weights: dict[str, float]) -> dict[str, float]:
+    total = sum(weights.values())
+    if total <= 0:
+        return weights
+    return {k: v / total for k, v in weights.items()}
+
+
+# ── AHP baseline (expert-assigned weights, normalized sum = 1.0000) ───────────
 # Derived from literature review: Funke et al. (2021), Namdeo & Tiwary (2019)
 # + engineering domain knowledge. Used as comparison baseline for SFDS.
-AHP_WEIGHTS_PETROL = {
+AHP_WEIGHTS_PETROL = _normalize_ahp({
     "dist_primary_highway_m":  0.25,
     "dist_secondary_road_m":   0.14,
     "cafe_count_500m":         0.04,
@@ -45,9 +52,9 @@ AHP_WEIGHTS_PETROL = {
     "competitor_petrol_1km":   0.08,
     "competitor_ev_1km":       0.01,
     "parking_count_500m":      0.09,
-}
+})
 
-AHP_WEIGHTS_EV = {
+AHP_WEIGHTS_EV = _normalize_ahp({
     "dist_primary_highway_m":  0.08,
     "dist_secondary_road_m":   0.07,
     "cafe_count_500m":         0.13,
@@ -62,7 +69,7 @@ AHP_WEIGHTS_EV = {
     "competitor_petrol_1km":   0.01,
     "competitor_ev_1km":       0.04,
     "parking_count_500m":      0.06,
-}
+})
 
 
 def _months_since(date_str: str | None) -> float | None:
@@ -122,7 +129,7 @@ def generate_background_points(
     south, north, west, east = BBOXES[city]
 
     # H3 polyfill the bounding-box polygon
-    np.random.seed(42)   # reproducible background points across runs
+    rng = np.random.default_rng(42)   # reproducible background points across runs
     geojson_poly = {
         "type": "Polygon",
         "coordinates": [[
@@ -133,17 +140,17 @@ def generate_background_points(
     try:
         hexes = h3.polyfill_geojson(geojson_poly, h3_res)
         if hexes:
-            pts = np.array([h3.h3_to_geo(hx) for hx in hexes])  # (lat, lon)
+            pts = np.array([h3.h3_to_geo(hx) for hx in sorted(hexes)])  # deterministic (lat, lon)
             if len(pts) > n_points:
-                idx = np.random.choice(len(pts), n_points, replace=False)
+                idx = rng.choice(len(pts), n_points, replace=False)
                 pts = pts[idx]
             return pts
     except Exception:
         pass
 
     # Fallback: uniform random grid
-    lats = np.random.uniform(south, north, n_points)
-    lons = np.random.uniform(west,  east,  n_points)
+    lats = rng.uniform(south, north, n_points)
+    lons = rng.uniform(west,  east,  n_points)
     return np.column_stack([lats, lons])
 
 
@@ -154,7 +161,7 @@ def build_pu_dataset(
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Assemble PU Learning dataset:
-      X = [X_positive; X_background]   shape (N_pos + N_bg, 16)
+      X = [X_positive; X_background]   shape (N_pos + N_bg, 14)
       y = [1, 1, …, 0, 0, …]
 
     Background points are treated as unlabeled (label=0 in standard PU-Bagging).

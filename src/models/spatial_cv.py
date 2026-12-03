@@ -28,12 +28,19 @@ class SpatialBlockCV:
         self.k = k
         self.random_state = random_state
         self.block_labels_: np.ndarray | None = None
+        self.km_: KMeans | None = None
 
     def fit(self, coords: np.ndarray) -> "SpatialBlockCV":
         """Cluster coordinates into k spatial blocks."""
-        km = KMeans(n_clusters=self.k, random_state=self.random_state, n_init=10)
-        self.block_labels_ = km.fit_predict(coords)
+        self.km_ = KMeans(n_clusters=self.k, random_state=self.random_state, n_init=10)
+        self.block_labels_ = self.km_.fit_predict(coords)
         return self
+
+    def assign(self, coords: np.ndarray) -> np.ndarray:
+        """Assign external coordinates (e.g., background points) to fitted spatial blocks."""
+        if self.km_ is None:
+            raise RuntimeError("SpatialBlockCV must be fitted before calling assign().")
+        return self.km_.predict(coords)
 
     def split(self, coords: np.ndarray):
         """

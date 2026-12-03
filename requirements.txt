@@ -1,5 +1,6 @@
-#python -m uvicorn src.api.main:app --port 8000
-#cd frontend && npm run dev
+# From <repo-root>:
+#   python -X utf8 -m uvicorn src.api.main:app --port 8000
+#   cd frontend; npm run dev
 
 
 # ── DSSE Backend Requirements ────────────────────────────────────────────────
@@ -14,8 +15,6 @@ pydantic==2.8.2
 # Spatial Processing
 geopandas==0.14.4
 shapely==2.0.5
-pyproj==3.6.1
-fiona==1.10.0
 h3==3.7.7
 
 # Spatial Indexing & Numerics
@@ -29,12 +28,11 @@ scikit-learn==1.5.1
 xgboost==2.1.1
 shap==0.45.1
 mapie==0.8.6             # Conformal prediction (UQ score intervals)
-imbalanced-learn==0.12.3 # For PU-Bagging bootstrap
 
-# Dimensionality Analysis (UMAP for paper figures)
+# Dimensionality Analysis & Visualization
 umap-learn==0.5.6
 matplotlib==3.9.2
-seaborn==0.13.2
+folium==0.20.0
 
 # Experiment Tracking
 mlflow==2.15.1
@@ -42,11 +40,6 @@ mlflow==2.15.1
 # HTTP / API Clients
 requests==2.32.3
 httpx==0.27.2
-tenacity==8.5.0          # Retry logic for API calls
-
-# OSM / Geospatial Data Ingestion
-osmnx==1.9.3
-overpy==0.7             # Overpass API wrapper
 
 # Data utilities
 tqdm==4.66.5

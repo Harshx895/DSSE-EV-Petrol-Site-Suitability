@@ -4,12 +4,12 @@ scripts/05_train_and_evaluate.py
 DSSE Phase 2 — Model Training & Evaluation
 
 Orchestrates the full ML pipeline for one city:
-  1. Load stations_master.csv + extract 16 spatial features
+  1. Load stations_master.csv + extract 14 spatial features
   2. Generate background/unlabeled points (H3 hex centroids)
   3. Compute ACTI regression targets
   4. Train PU classifiers + conformal regressors (Spatial Block CV k=5)
   5. Extract SHAP feature importances
-  6. Compute SFDS + 95% bootstrap CI
+  6. Compute SFDS + paired sensitivity range + label-permutation null test
   7. Generate UMAP scatter + weights comparison figure
   8. Log everything to MLflow
 
@@ -64,7 +64,7 @@ from src.models.sfds_engine import (
 
 
 def extract_features_for_df(df: pd.DataFrame, extractor: FeatureExtractor) -> np.ndarray:
-    """Batch-extract 16 features for all rows in df."""
+    """Batch-extract 14 features for all rows in df."""
     coords = df[["lat", "lon"]].values
     print(f"  Extracting features for {len(coords)} points...")
     X = extractor.extract_batch(coords)
@@ -74,7 +74,7 @@ def extract_features_for_df(df: pd.DataFrame, extractor: FeatureExtractor) -> np
 def get_shap_importances(model, X_pos: np.ndarray) -> np.ndarray:
     """
     Compute mean |SHAP| values for the positive class from a PUClassifier.
-    Returns array of shape (16,) normalized to sum=1.
+    Returns array of shape (14,) normalized to sum=1.
     """
     try:
         explainer = shap.TreeExplainer(model.clf)
@@ -105,12 +105,9 @@ def main(city: str) -> None:
 
     df_petrol = master[master["ev_label"] == "petrol"].reset_index(drop=True)
     df_ev_pos = master[master["ev_label"] == "commercial"].reset_index(drop=True)
-    # For EV regressor, include candidates with ratings
-    df_ev_all = master[master["ev_label"].isin(["commercial","candidate"])].reset_index(drop=True)
 
     print(f"  Petrol stations : {len(df_petrol)}")
-    print(f"  EV commercial   : {len(df_ev_pos)}  (PU positive class)")
-    print(f"  EV candidates   : {len(df_ev_all)}  (regressor pool)")
+    print(f"  EV commercial   : {len(df_ev_pos)}  (PU positive & EV regressor pool)")
 
     # ── 2. Feature extraction ────────────────────────────────────────────────
     print("\n[Step 2] Extracting spatial features...")
@@ -118,10 +115,14 @@ def main(city: str) -> None:
 
     X_petrol      = extract_features_for_df(df_petrol, extractor)
     X_ev_pos      = extract_features_for_df(df_ev_pos, extractor)
-    X_ev_all      = extract_features_for_df(df_ev_all, extractor)
+
+    # Remove own-station self-count (+1) from own-type competitor_1km features so
+    # positives match candidate inference semantics (count OTHER nearby stations).
+    X_petrol[:, 11] = np.maximum(0.0, X_petrol[:, 11] - 1.0)
+    X_ev_pos[:, 12] = np.maximum(0.0, X_ev_pos[:, 12] - 1.0)
+
     coords_petrol = df_petrol[["lat","lon"]].values
     coords_ev_pos = df_ev_pos[["lat","lon"]].values
-    coords_ev_all = df_ev_all[["lat","lon"]].values
 
     # ── 3. Background points ─────────────────────────────────────────────────
     print("\n[Step 3] Generating background/unlabeled points (H3 res-9)...")
@@ -131,15 +132,13 @@ def main(city: str) -> None:
 
     # ── 4. ACTI targets ──────────────────────────────────────────────────────
     print("\n[Step 4] Computing ACTI regression targets...")
-    # Note: opening_date_est from Google review timestamps (oldest of 5 recent reviews)
-    # is an unreliable age proxy. ACTI = Y_raw = log10(1+reviews)*(rating/5) only.
-    # Age correction documented as a limitation requiring operator-reported opening dates.
+    # Train EV regressor strictly on verified commercial EV stations matching pu_ev.
     acti_petrol = compute_acti(df_petrol).values
-    acti_ev     = compute_acti(df_ev_all).values
+    acti_ev     = compute_acti(df_ev_pos).values
     n_rated_p   = np.sum(~np.isnan(acti_petrol))
     n_rated_e   = np.sum(~np.isnan(acti_ev))
     print(f"  Petrol rated: {n_rated_p}/{len(df_petrol)}")
-    print(f"  EV rated    : {n_rated_e}/{len(df_ev_all)}")
+    print(f"  EV rated    : {n_rated_e}/{len(df_ev_pos)}")
 
     # ── 5. MLflow run ────────────────────────────────────────────────────────
     mlflow.set_experiment(f"dsse_{city}")
@@ -151,7 +150,7 @@ def main(city: str) -> None:
             "n_background": len(X_bg),
             "n_features":   len(FEATURE_NAMES),
             "spatial_cv_k": 5,
-            "pu_calibration": "elkan_noto",
+            "pu_calibration": "elkan_noto_oof",
             "conformal_alpha": 0.10,
         })
 
@@ -161,14 +160,15 @@ def main(city: str) -> None:
             city=city,
             X_petrol=X_petrol,
             X_ev=X_ev_pos,
-            X_ev_reg=X_ev_all,
+            X_ev_reg=X_ev_pos,
             X_bg=X_bg,
             coords_petrol=coords_petrol,
             coords_ev=coords_ev_pos,
-            coords_ev_reg=coords_ev_all,
+            coords_ev_reg=coords_ev_pos,
             acti_petrol=acti_petrol,
-            acti_ev=acti_ev,                  # all rated EV candidates
+            acti_ev=acti_ev,
             out_dir=models_dir,
+            coords_bg=bg_coords,
         )
 
         # Log CV metrics
@@ -198,17 +198,22 @@ def main(city: str) -> None:
         }
         with open(models_dir / "shap_importances.json", "w") as f:
             json.dump(shap_out, f, indent=2)
-        print("  Saved → models/{city}/shap_importances.json")
+        print(f"  Saved → models/{city}/shap_importances.json")
 
         # ── 8. SFDS ──────────────────────────────────────────────────────────
-        print("\n[Step 7] Computing SFDS...")
-        sfds_result = compute_sfds(w_petrol, w_ev, n_bootstrap=1000)
+        print("\n[Step 7] Computing SFDS + empirical permutation null test...")
+        sfds_result = compute_sfds(
+            w_petrol, w_ev, n_bootstrap=1000,
+            X_petrol=X_petrol, X_ev=X_ev_pos, X_bg=X_bg, n_permutations=50
+        )
         save_sfds_results(sfds_result, city, processed_dir)
 
         mlflow.log_metrics({
             "sfds_point": sfds_result["sfds"],
             "sfds_ci_low":  sfds_result["ci_low"],
             "sfds_ci_high": sfds_result["ci_high"],
+            "sfds_null_mean": sfds_result["null_mean"],
+            "sfds_p_value": sfds_result["p_value"],
         })
         print(f"\n  >>> {sfds_result['report_str']}")
         print(f"  >>> {sfds_result['interpretation']}")
@@ -223,8 +228,7 @@ def main(city: str) -> None:
 
     print(f"\n{'='*60}")
     print(f"  Phase 2 complete for {city.upper()}!")
-    print(f"  SFDS = {sfds_result['sfds']:.4f} "
-          f"[95% sensitivity range: {sfds_result['ci_low']:.4f}–{sfds_result['ci_high']:.4f}]")
+    print(f"  {sfds_result['report_str']}")
     print(f"\n  Models saved to: models/{city}/")
     print(f"  Figures  saved to: figures/")
     print(f"\n  Next: python -X utf8 scripts/06_cache_heatmap.py --city {city}")

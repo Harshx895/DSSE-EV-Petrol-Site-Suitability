@@ -18,6 +18,7 @@ API calls (CONTEXT.md §12, Rule 1).
 from __future__ import annotations
 
 import json
+import math
 import pickle
 from pathlib import Path
 
@@ -43,6 +44,32 @@ LAYER_TO_INDEX = {
 }
 
 
+def _deduplicate_coords_m(coords: np.ndarray, min_dist_m: float = 100.0) -> np.ndarray:
+    """Greedily deduplicate coordinates within `min_dist_m` keeping earlier rows first."""
+    if len(coords) <= 1:
+        return coords
+
+    mean_lat = float(np.mean(coords[:, 0]))
+    lat_scale = 111_320.0
+    lon_scale = 111_320.0 * math.cos(math.radians(mean_lat))
+    xy = np.column_stack([coords[:, 0] * lat_scale, coords[:, 1] * lon_scale])
+
+    tree = cKDTree(xy)
+    kept_indices: list[int] = []
+    suppressed: set[int] = set()
+
+    for idx in range(len(xy)):
+        if idx in suppressed:
+            continue
+        kept_indices.append(idx)
+        neighbors = tree.query_ball_point(xy[idx], r=min_dist_m)
+        for nb in neighbors:
+            if nb > idx:
+                suppressed.add(nb)
+
+    return coords[kept_indices]
+
+
 def build_indices(city: str, processed_dir: Path, models_dir: Path) -> dict[str, cKDTree]:
     """
     Loads poi_layers.parquet (merged OSM + DISCOM) and builds one cKDTree
@@ -59,24 +86,28 @@ def build_indices(city: str, processed_dir: Path, models_dir: Path) -> dict[str,
     trees: dict[str, cKDTree] = {}
     coords_store: dict[str, np.ndarray] = {}
 
-
-    layer_priority: dict[str, pd.DataFrame] = {}
-    for layer_name in df["layer"].unique():
+    grouped_frames: dict[str, list[pd.DataFrame]] = {}
+    # Order layers so power_discom always takes priority over power_osm in dedup
+    layer_order = sorted(
+        df["layer"].dropna().unique(),
+        key=lambda name: (0 if name == "power_discom" else 1 if name == "power_osm" else 2, str(name)),
+    )
+    for layer_name in layer_order:
         mapped_key = LAYER_TO_INDEX.get(layer_name)
         if mapped_key is None:
             continue
         layer_df = df[df["layer"] == layer_name][["lat", "lon"]].dropna()
         if layer_df.empty:
             continue
-        # power_discom overrides power_osm
-        if mapped_key == "power":
-            if "power_discom" in df["layer"].values and layer_name == "power_osm":
-                print(f"  [power] Skipping power_osm (power_discom available)")
-                continue
-        layer_priority[mapped_key] = layer_df
+        grouped_frames.setdefault(mapped_key, []).append(layer_df)
 
-    for key, layer_df in layer_priority.items():
-        coords = layer_df.values
+    for key, frames in grouped_frames.items():
+        merged_df = pd.concat(frames, ignore_index=True)
+        coords = merged_df.values
+        if key == "power":
+            raw_count = len(coords)
+            coords = _deduplicate_coords_m(coords, min_dist_m=100.0)
+            print(f"  [power] Merged power layers: {raw_count} -> {len(coords)} unique points (100m dedup)")
         trees[key] = cKDTree(coords)
         coords_store[key] = coords
         print(f"  [{key}] {len(coords)} points")

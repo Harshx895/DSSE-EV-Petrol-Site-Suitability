@@ -238,7 +238,8 @@ def score_location(lat: float, lon: float, city: str):
 
     t1 = time.time()
     result = pred.score(lat, lon)
-    result["quadrant_label"] = QUADRANT_LABELS.get(result["quadrant"], "")
+    if not result.get("quadrant_label"):
+        result["quadrant_label"] = QUADRANT_LABELS.get(result["quadrant"], "")
     ms = (time.time() - t1) * 1000
     print(f"  {DIM}Scored in {ms:.0f}ms{RST}\n")
     return result
@@ -277,7 +278,8 @@ def interactive_mode(city: str):
                 continue
 
         result = pred.score(lat, lon)
-        result["quadrant_label"] = QUADRANT_LABELS.get(result["quadrant"], "")
+        if not result.get("quadrant_label"):
+            result["quadrant_label"] = QUADRANT_LABELS.get(result["quadrant"], "")
         print_score(result)
 
 
